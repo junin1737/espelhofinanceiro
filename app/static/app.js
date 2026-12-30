@@ -610,9 +610,12 @@ function bindEvents() {
     try {
       const res = await fetch("/api/versao/verificar");
       const info = await res.json();
-      if (info.atualizacao_disponivel) {
-        if (confirm(`${info.mensagem}\n\nDeseja abrir a página de download?`)) {
-          window.open(info.url_download, "_blank", "noopener");
+      if (info.atualizacao_disponivel && info.installer_url) {
+        if (confirm(`${info.mensagem}\n\nDeseja baixar e atualizar automaticamente agora?`)) {
+          btn.textContent = "Baixando e instalando...";
+          const upRes = await fetch("/api/versao/atualizar", { method: "POST" });
+          const upInfo = await upRes.json();
+          showToast(upInfo.mensagem || "Atualização iniciada! Recarregue em alguns segundos.");
         }
       } else {
         showToast(info.mensagem || "Versão verificada.");

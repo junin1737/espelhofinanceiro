@@ -23,7 +23,7 @@ from app.calculations import (
     resolve_despesas,
 )
 from app.config import APP_VERSION, BUNDLE_DIR, default_parameters, get_db_copy_path, load_parameters, save_parameters
-from app.updater import check_for_updates
+from app.updater import check_for_updates, download_and_install_update
 from app.db import (
     fetch_compras_e_futuras,
     fetch_despesas_banco,
@@ -220,3 +220,31 @@ def api_clientes_reativacao(meses: int | None = None) -> dict[str, Any]:
 @app.get("/api/versao/verificar")
 def api_verificar_versao() -> dict[str, Any]:
     return check_for_updates()
+
+
+@app.post("/api/versao/atualizar")
+def api_atualizar_versao() -> dict[str, Any]:
+    info = check_for_updates()
+    if not info.get("atualizacao_disponivel"):
+        return {"ok": False, "mensagem": info.get("mensagem", "Nenhuma atualização disponível.")}
+    installer_url = info.get("installer_url")
+    if not installer_url:
+        return {
+            "ok": False,
+            "mensagem": "Nova versão encontrada, mas sem arquivo .exe anexado na Release do GitHub.",
+        }
+    try:
+        download_and_install_update(installer_url)
+        import os, threading, time
+
+        def _exit_soon() -> None:
+            time.sleep(1.0)
+            os._exit(0)
+
+        threading.Thread(target=_exit_soon, daemon=True).start()
+        return {
+            "ok": True,
+            "mensagem": f"Atualização para v{info['versao_remota']} iniciada! Aguarde alguns segundos e recarregue a página.",
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Falha ao baixar/instalar atualização: {exc}") from exc

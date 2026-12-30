@@ -35,7 +35,7 @@ CONFIG_DIR = BASE_DIR / "config"
 DATA_DIR = BASE_DIR / "data"
 PARAMS_FILE = CONFIG_DIR / "parametros.json"
 
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.0.2"
 GITHUB_REPO = "junin1737/espelhofinanceiro"
 
 DEFAULT_DB_ORIGINAL = r"C:\Work\MT\Cliente\Clipp\Base\CLIPP.FDB"

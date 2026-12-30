@@ -36,7 +36,7 @@ from app.config import (
     save_parameters,
 )
 from app.main import app as fastapi_app
-from app.updater import check_for_updates
+from app.updater import check_for_updates, download_and_install_update
 
 
 def _find_free_port(preferred: int = 8000) -> int:
@@ -312,16 +312,50 @@ class LauncherApp:
         self.btn_update.configure(state="normal", text="Verificar versão")
         self.status_var.set(res.get("mensagem", ""))
         if res.get("atualizacao_disponivel"):
-            abrir = messagebox.askyesno(
-                "Atualização disponível",
-                f"{res['mensagem']}\n\nDeseja abrir a página de download no navegador?",
-            )
-            if abrir and res.get("url_download"):
-                webbrowser.open(res["url_download"])
+            installer_url = res.get("installer_url")
+            if installer_url:
+                atualizar = messagebox.askyesno(
+                    "Atualização disponível",
+                    f"{res['mensagem']}\n\nDeseja baixar e atualizar automaticamente agora?\nO aplicativo será fechado e reaberto na nova versão.",
+                )
+                if atualizar:
+                    self._start_auto_update(installer_url)
+            else:
+                messagebox.showinfo(
+                    "Atualização disponível",
+                    f"{res['mensagem']}\n\nPublique o arquivo EspelhoFinanceiro_Setup.exe na Release do GitHub para habilitar o download automático.",
+                )
         elif res.get("ok"):
             messagebox.showinfo("Verificar versão", res["mensagem"])
         else:
             messagebox.showwarning("Verificar versão", res.get("mensagem", "Erro ao verificar versão."))
+
+    def _start_auto_update(self, installer_url: str) -> None:
+        self.btn_update.configure(state="disabled", text="Atualizando...")
+        self.status_var.set("Baixando atualização: 0%...")
+
+        def on_progress(pct: int) -> None:
+            self.root.after(0, lambda p=pct: self.status_var.set(f"Baixando atualização: {p}%..."))
+
+        def worker() -> None:
+            try:
+                download_and_install_update(installer_url, progress_cb=on_progress)
+                self.root.after(0, self._finish_for_update)
+            except Exception as exc:
+                self.root.after(0, lambda e=str(exc): self._on_update_error(e))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _finish_for_update(self) -> None:
+        self.status_var.set("Instalando atualização... o aplicativo será reiniciado.")
+        if self.server:
+            self.server.should_exit = True
+        self.root.after(400, lambda: os._exit(0))
+
+    def _on_update_error(self, err: str) -> None:
+        self.btn_update.configure(state="normal", text="Verificar versão")
+        self.status_var.set("Falha ao baixar atualização.")
+        messagebox.showerror("Erro na atualização", f"Não foi possível baixar/instalar a atualização:\n{err}")
 
     def _on_close(self) -> None:
         if self.server:

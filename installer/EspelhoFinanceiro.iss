@@ -1,6 +1,6 @@
 ; Script Inno Setup 6 - Instalador do Espelho Financeiro (PT-BR)
 #define MyAppName "Espelho Financeiro"
-#define MyAppVersion "1.0.1"
+#define MyAppVersion "1.0.2"
 #define MyAppPublisher "Espelho Financeiro Local"
 #define MyAppExeName "EspelhoFinanceiro.exe"
 
@@ -18,6 +18,8 @@ OutputBaseFilename=EspelhoFinanceiro_Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+CloseApplications=force
+RestartApplications=yes
 SetupIconFile=..\app\static\icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 ArchitecturesAllowed=x64compatible
@@ -37,7 +39,7 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Iniciar {#MyAppName} agora"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "Iniciar {#MyAppName} agora"; Flags: nowait postinstall
 
 [Code]
 var
