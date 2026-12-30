@@ -119,14 +119,30 @@ def test_4_5_ponto_equilibrio_caixa():
 
 def test_4_6_estoque_parado():
     itens = [
-        {"id_identificador": 1, "referencia": "R1", "descricao": "Camisa", "qtd_atual": D("2"), "prc_custo": D("50"), "prc_venda": D("110"), "ult_venda_nfv": date(2026, 1, 10), "ult_compra": date(2025, 12, 1), "dt_cadast": date(2025, 12, 1)},
-        {"id_identificador": 2, "referencia": "R2", "descricao": "Calça", "qtd_atual": D("1"), "prc_custo": D("100"), "prc_venda": D("225.60"), "ult_venda_nfv": date(2026, 11, 15), "ult_compra": date(2026, 10, 1), "dt_cadast": date(2026, 10, 1)},
-        {"id_identificador": 3, "referencia": "R3", "descricao": "Vestido Novo", "qtd_atual": D("1"), "prc_custo": D("80"), "prc_venda": D("180"), "ult_venda_nfv": None, "ult_compra": date(2026, 12, 1), "dt_cadast": date(2026, 12, 1)},
+        # Vendeu após compra há > 5 meses -> PARADO
+        {"id_identificador": 1, "referencia": "R1", "descricao": "Camisa", "qtd_atual": D("2"), "prc_custo": D("50"), "prc_venda": D("110"), "ult_venda_nfv": date(2026, 1, 10), "ult_compra_nfc": date(2025, 12, 1), "dt_cadast": date(2025, 12, 1)},
+        # Vendeu recentemente -> GIRO OK
+        {"id_identificador": 2, "referencia": "R2", "descricao": "Calça", "qtd_atual": D("1"), "prc_custo": D("100"), "prc_venda": D("225.60"), "ult_venda_nfv": date(2026, 11, 15), "ult_compra_nfc": date(2026, 10, 1), "dt_cadast": date(2026, 10, 1)},
+        # Nunca vendido, mas recém-comprado (dez/2026) -> GIRO OK (não é parado!)
+        {"id_identificador": 3, "referencia": "R3", "descricao": "Vestido Novo", "qtd_atual": D("1"), "prc_custo": D("80"), "prc_venda": D("180"), "ult_venda_nfv": None, "ult_compra_nfc": date(2026, 12, 1), "dt_cadast": date(2026, 12, 1)},
+        # Nunca vendido e comprado há > 5 meses (fev/2026) -> PARADO (Nunca vendido)
+        {"id_identificador": 4, "referencia": "R4", "descricao": "Jaqueta Antiga", "qtd_atual": D("1"), "prc_custo": D("120"), "prc_venda": D("260"), "ult_venda_nfv": None, "ult_compra_nfc": date(2026, 2, 1), "dt_cadast": date(2026, 2, 1)},
+        # Recomprou em nov/2026 após venda antiga em jan/2026 -> GIRO OK (usa data da recompra!)
+        {"id_identificador": 5, "referencia": "R5", "descricao": "Blusa Reposta", "qtd_atual": D("1"), "prc_custo": D("60"), "prc_venda": D("130"), "ult_venda_nfv": date(2026, 1, 5), "ult_compra_nfc": date(2026, 11, 10), "dt_cadast": date(2025, 11, 1)},
+        # QTD_ATUAL = 0 -> IGNORADO pela regra (somente QTD_ATUAL > 0)
+        {"id_identificador": 6, "referencia": "R6", "descricao": "Zerado", "qtd_atual": D("0"), "prc_custo": D("999"), "prc_venda": D("1999"), "ult_venda_nfv": date(2024, 1, 1), "ult_compra_nfc": date(2023, 1, 1), "dt_cadast": date(2023, 1, 1)},
     ]
-    res = calc_estoque(itens, D("100"), date(2026, 12, 29), meses_parado=5, somente_com_venda_nfv_item=True)
-    assert res["estoque_custo"] == 280.00
-    assert res["parado_itens_qtd"] == 1
-    assert res["parado_custo"] == 100.00
+    # Regra completa Compra x Venda
+    res = calc_estoque(itens, D("100"), date(2026, 12, 29), meses_parado=5, somente_com_venda_nfv_item=False)
+    assert res["total_itens"] == 5
+    assert res["estoque_custo"] == 460.00
+    assert res["parado_itens_qtd"] == 2  # R1 (100) + R4 (120)
+    assert res["parado_custo"] == 220.00
+
+    # Filtro opcional: somente itens que já tiveram venda em TB_NFV_ITEM_2
+    res_only_sold = calc_estoque(itens, D("100"), date(2026, 12, 29), meses_parado=5, somente_com_venda_nfv_item=True)
+    assert res_only_sold["parado_itens_qtd"] == 1  # apenas R1
+    assert res_only_sold["parado_custo"] == 100.00
 
 
 def test_4_7_fluxo_caixa_3_cenarios_e_comissao():

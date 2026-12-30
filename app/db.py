@@ -315,30 +315,45 @@ def fetch_compras_e_futuras(dt_inicio: date, dt_fim: date, primeiro_mes_proj: st
 
 
 # ---------------------------------------------------------------------------
-# 4. Estoque Atual + Última Venda real em TB_NFV_ITEM_2
+# 4. Estoque Atual (V_ESTOQUE_2, QTD_ATUAL > 0) + Comparação Compra x Venda
 # ---------------------------------------------------------------------------
 SQL_ESTOQUE_ATUAL = """
 SELECT
-    i.ID_IDENTIFICADOR,
-    COALESCE(p.REFERENCIA, '') AS REFERENCIA,
-    COALESCE(e.DESCRICAO, '') AS DESCRICAO,
-    COALESCE(p.QTD_ATUAL, 0) AS QTD_ATUAL,
+    e.ID_IDENTIFICADOR,
+    COALESCE(e.REFERENCIA, '') AS REFERENCIA,
+    COALESCE(e.PROD_SERV, '') AS DESCRICAO,
+    COALESCE(e.QTD_ATUAL, 0) AS QTD_ATUAL,
     COALESCE(e.PRC_CUSTO, 0) AS PRC_CUSTO,
     COALESCE(e.PRC_VENDA, 0) AS PRC_VENDA,
     ls.ULT_VENDA_NFV,
-    p.ULT_COMPRA,
-    e.DT_CADAST
-FROM TB_ESTOQUE_2 e
-JOIN TB_EST_IDENTIFICADOR_2 i ON i.ID_ESTOQUE = e.ID_ESTOQUE
-JOIN TB_EST_PRODUTO_2 p ON p.ID_IDENTIFICADOR = i.ID_IDENTIFICADOR
+    e.ULT_VENDA,
+    lc.ULT_COMPRA_NFC,
+    e.ULT_COMPRA,
+    e.DT_CADAST,
+    COALESCE(ls.QTD_VENDIDA, 0) AS QTD_VENDIDA,
+    COALESCE(lc.QTD_COMPRADA, 0) AS QTD_COMPRADA
+FROM V_ESTOQUE_2 e
 LEFT JOIN (
-    SELECT ni.ID_IDENTIFICADOR, MAX(nv.DT_EMISSAO) AS ULT_VENDA_NFV
+    SELECT
+        ni.ID_IDENTIFICADOR,
+        MAX(nv.DT_EMISSAO) AS ULT_VENDA_NFV,
+        SUM(COALESCE(ni.QTD_ITEM, 0)) AS QTD_VENDIDA
     FROM TB_NFV_ITEM_2 ni
     JOIN TB_NFVENDA_2 nv ON nv.ID_NFVENDA = ni.ID_NFVENDA
     WHERE nv.STATUS = 'E'
     GROUP BY ni.ID_IDENTIFICADOR
-) ls ON ls.ID_IDENTIFICADOR = i.ID_IDENTIFICADOR
-WHERE p.QTD_ATUAL > 0
+) ls ON ls.ID_IDENTIFICADOR = e.ID_IDENTIFICADOR
+LEFT JOIN (
+    SELECT
+        ci.ID_IDENTIFICADOR,
+        MAX(nc.DT_ENTRADA) AS ULT_COMPRA_NFC,
+        SUM(COALESCE(ci.QTD_ITEM, 0)) AS QTD_COMPRADA
+    FROM TB_NFC_ITEM ci
+    JOIN TB_NFCOMPRA nc ON nc.ID_NFCOMPRA = ci.ID_NFCOMPRA
+    WHERE COALESCE(nc.STATUS, '') <> 'C'
+    GROUP BY ci.ID_IDENTIFICADOR
+) lc ON lc.ID_IDENTIFICADOR = e.ID_IDENTIFICADOR
+WHERE e.QTD_ATUAL > 0
   AND COALESCE(e.STATUS, 'A') = 'A'
 """
 
@@ -355,8 +370,12 @@ def fetch_estoque() -> list[dict[str, Any]]:
                 "prc_custo": _d(r[4]),
                 "prc_venda": _d(r[5]),
                 "ult_venda_nfv": r[6],
-                "ult_compra": r[7],
-                "dt_cadast": r[8],
+                "ult_venda_est": r[7],
+                "ult_compra_nfc": r[8],
+                "ult_compra_est": r[9],
+                "dt_cadast": r[10],
+                "qtd_vendida": _d(r[11]),
+                "qtd_comprada": _d(r[12]),
             }
             for r in cur.fetchall()
         ]
@@ -615,13 +634,18 @@ def get_sql_documentation() -> dict[str, dict[str, str]]:
             "sql": SQL_COMPRAS_PARCELAS.strip(),
         },
         "estoque": {
-            "titulo": "Estoque Atual e Peças Paradas",
+            "titulo": "Estoque Atual e Peças Paradas (V_ESTOQUE_2 · Compra × Venda)",
             "formula": (
+                "Analisa somente produtos com QTD_ATUAL > 0 em V_ESTOQUE_2 (STATUS = 'A'). "
                 "Estoque a custo = Σ(QTD_ATUAL × PRC_CUSTO); Estoque a venda = Σ(QTD_ATUAL × PRC_VENDA); "
-                "Markup = Venda ÷ Custo − 1; Cobertura = Estoque a custo ÷ CMV/mês; "
-                "Peça parada = última venda registrada em TB_NFV_ITEM_2 há mais de N meses (padrão 5)."
+                "Markup = Venda ÷ Custo − 1; Cobertura = Estoque a custo ÷ CMV/mês. "
+                "Regra Compra × Venda: compara a data da última venda (MAX entre TB_NFV_ITEM_2 e V_ESTOQUE_2.ULT_VENDA) "
+                "com a data da última compra (MAX entre TB_NFC_ITEM/TB_NFCOMPRA, V_ESTOQUE_2.ULT_COMPRA e DT_CADAST). "
+                "A peça é considerada parada se a data mais recente entre compra e venda for anterior a (referência − N meses): "
+                "(1) Nunca vendido e comprado há > N meses; (2) Recomprou após última venda e está há > N meses sem girar; "
+                "(3) Vendeu após última compra e está há > N meses sem nova venda."
             ),
-            "tabelas": "TB_ESTOQUE_2, TB_EST_IDENTIFICADOR_2, TB_EST_PRODUTO_2, TB_NFV_ITEM_2, TB_NFVENDA_2",
+            "tabelas": "V_ESTOQUE_2 (QTD_ATUAL > 0), TB_NFV_ITEM_2, TB_NFVENDA_2, TB_NFC_ITEM, TB_NFCOMPRA",
             "sql": SQL_ESTOQUE_ATUAL.strip(),
         },
         "fluxo": {

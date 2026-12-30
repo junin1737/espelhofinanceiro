@@ -307,8 +307,11 @@ function renderCompras() {
 /* ---------------- 4. ESTOQUE ---------------- */
 function getFilteredEstoque() {
   const q = (document.getElementById("inp-busca-estoque").value || "").toLowerCase().trim();
+  const sit = document.getElementById("sel-situacao-estoque")?.value || "";
   const list = state.data.estoque.itens_parados.filter(
-    (it) => !q || it.referencia.toLowerCase().includes(q) || it.descricao.toLowerCase().includes(q)
+    (it) =>
+      (!sit || it.situacao_compra_venda === sit) &&
+      (!q || it.referencia.toLowerCase().includes(q) || it.descricao.toLowerCase().includes(q))
   );
   const { col, dir } = state.estoqueSort;
   return list.sort((a, b) => {
@@ -322,22 +325,50 @@ function getFilteredEstoque() {
 function renderEstoque() {
   const e = state.data.estoque;
   document.getElementById("estoque-cards").innerHTML = [
-    cardHTML("Estoque a Custo", fmtBRL(e.estoque_custo), `${e.total_itens} itens · ${fmtNum(e.total_pecas, 0)} peças`),
+    cardHTML("Estoque a Custo", fmtBRL(e.estoque_custo), `${e.total_itens} itens · ${fmtNum(e.total_pecas, 0)} peças (QTD_ATUAL > 0)`),
     cardHTML("Estoque a Preço de Venda", fmtBRL(e.estoque_venda), `Markup embutido: ${fmtPct(e.markup_embutido_pct)}`),
     cardHTML("Cobertura de Estoque", `${fmtNum(e.cobertura_meses, 1)} meses`, "Estoque a custo ÷ CMV mensal"),
     cardHTML(`Parado > ${e.meses_criterio_parado} meses (Custo)`, fmtBRL(e.parado_custo), `${fmtPct(e.parado_pct_custo)} do estoque · ${e.parado_itens_qtd} itens (${fmtNum(e.parado_pecas, 0)} peças)`, "warn"),
-    cardHTML(`Parado > ${e.meses_criterio_parado} meses (Venda)`, fmtBRL(e.parado_venda), e.somente_com_venda_nfv_item ? "Critério: última venda em TB_NFV_ITEM_2" : "Critério: venda, compra ou cadastro"),
+    cardHTML(`Parado > ${e.meses_criterio_parado} meses (Venda)`, fmtBRL(e.parado_venda), e.somente_com_venda_nfv_item ? "Filtro: apenas já vendidos em TB_NFV_ITEM_2" : "Regra: comparação Compra × Venda (V_ESTOQUE_2)"),
   ].join("");
+
+  const cvRows = e.resumo_compra_venda || [];
+  document.getElementById("estoque-cv-table").innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Situação Compra × Venda</th>
+          <th class="num">Parados (Itens)</th>
+          <th class="num">Parados (Custo)</th>
+          <th class="num">% do Estoque</th>
+          <th class="num">Giro OK / Recém-comprado (Itens)</th>
+          <th class="num">Giro OK (Custo)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${cvRows.map((r) => `
+          <tr>
+            <td><strong>${esc(r.situacao)}</strong></td>
+            <td class="num text-neg">${r.parado_itens}</td>
+            <td class="num text-neg">${fmtBRL(r.parado_custo)}</td>
+            <td class="num">${fmtPct(r.parado_pct)}</td>
+            <td class="num text-pos">${r.giro_ok_itens}</td>
+            <td class="num text-pos">${fmtBRL(r.giro_ok_custo)}</td>
+          </tr>`).join("")}
+      </tbody>
+    </table>`;
 
   const rows = getFilteredEstoque();
   const cols = [
     ["referencia", "Referência", ""],
     ["descricao", "Descrição", ""],
-    ["quantidade", "Qtd", "num"],
+    ["situacao_compra_venda", "Compra × Venda", ""],
+    ["quantidade", "Qtd Atual", "num"],
     ["custo_unitario", "Custo Unit.", "num"],
     ["custo_total", "Custo Total", "num"],
     ["preco_venda", "Preço Venda", "num"],
-    ["ultima_movimentacao", "Últ. Venda/Mov.", "num"],
+    ["ultima_compra", "Últ. Compra", "num"],
+    ["ultima_venda", "Últ. Venda", "num"],
     ["dias_parado", "Dias Parado", "num"],
   ];
 
@@ -350,11 +381,13 @@ function renderEstoque() {
           <tr>
             <td>${esc(it.referencia)}</td>
             <td>${esc(it.descricao)}</td>
+            <td><span class="pill ${it.situacao_compra_venda.startsWith("Nunca") ? "pill-red" : "pill-amber"}">${esc(it.situacao_compra_venda)}</span></td>
             <td class="num">${fmtNum(it.quantidade, 0)}</td>
             <td class="num">${fmtBRL(it.custo_unitario)}</td>
             <td class="num">${fmtBRL(it.custo_total)}</td>
             <td class="num">${fmtBRL(it.preco_venda)}</td>
-            <td class="num">${fmtDate(it.ultima_movimentacao)}</td>
+            <td class="num">${fmtDate(it.ultima_compra)}</td>
+            <td class="num">${fmtDate(it.ultima_venda)}</td>
             <td class="num text-neg">${it.dias_parado}d</td>
           </tr>`).join("")}
       </tbody>
@@ -613,13 +646,14 @@ function bindEvents() {
   });
 
   document.getElementById("inp-busca-estoque").addEventListener("input", () => renderEstoque());
+  document.getElementById("sel-situacao-estoque").addEventListener("change", () => renderEstoque());
 
   document.getElementById("btn-export-estoque").addEventListener("click", () => {
     const rows = getFilteredEstoque();
     downloadCSV(
       "estoque_parado.csv",
-      ["Referencia", "Descricao", "Quantidade", "CustoUnitario", "CustoTotal", "PrecoVenda", "UltimaMovimentacao", "DiasParado"],
-      rows.map((r) => [r.referencia, r.descricao, r.quantidade, r.custo_unitario, r.custo_total, r.preco_venda, fmtDate(r.ultima_movimentacao), r.dias_parado])
+      ["Referencia", "Descricao", "SituacaoCompraVenda", "Quantidade", "CustoUnitario", "CustoTotal", "PrecoVenda", "UltimaCompra", "UltimaVenda", "QtdComprada", "QtdVendida", "DiasParado"],
+      rows.map((r) => [r.referencia, r.descricao, r.situacao_compra_venda, r.quantidade, r.custo_unitario, r.custo_total, r.preco_venda, fmtDate(r.ultima_compra), fmtDate(r.ultima_venda), r.qtd_comprada, r.qtd_vendida, r.dias_parado])
     );
   });
 

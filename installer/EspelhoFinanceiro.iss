@@ -1,6 +1,6 @@
 ; Script Inno Setup 6 - Instalador do Espelho Financeiro (PT-BR)
 #define MyAppName "Espelho Financeiro"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "Espelho Financeiro Local"
 #define MyAppExeName "EspelhoFinanceiro.exe"
 

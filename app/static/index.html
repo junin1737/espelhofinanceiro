@@ -131,18 +131,28 @@
     <!-- 4. ESTOQUE -->
     <section class="tab-panel" id="tab-estoque">
       <div class="section-header">
-        <h2>Estoque Atual e Peças Paradas</h2>
+        <h2>Estoque Atual e Peças Paradas (V_ESTOQUE_2 · QTD_ATUAL &gt; 0)</h2>
         <button class="btn btn-info btn-sm" data-help="estoque">Como foi calculado</button>
       </div>
       <div class="cards-grid" id="estoque-cards"></div>
       <div class="panel">
+        <h3>Comparação Compra × Venda (somente produtos com QTD_ATUAL &gt; 0)</h3>
+        <div class="table-wrap" id="estoque-cv-table"></div>
+      </div>
+      <div class="panel">
         <div class="toolbar">
           <label>Parado há mais de <input type="number" id="inp-meses-parado" min="1" max="60" style="width:65px" /> meses</label>
           <label style="display:flex;align-items:center;gap:5px">
-            <input type="checkbox" id="chk-somente-nfv" /> Somente itens com venda em TB_NFV_ITEM_2
+            <input type="checkbox" id="chk-somente-nfv" /> Apenas já vendidos em TB_NFV_ITEM_2
           </label>
           <button class="btn btn-primary btn-sm" id="btn-aplicar-estoque">Aplicar critério</button>
-          <input type="text" id="inp-busca-estoque" placeholder="Filtrar referência ou descrição..." style="min-width:240px" />
+          <select id="sel-situacao-estoque" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+            <option value="">Todas as situações</option>
+            <option value="Vendeu após última compra">Vendeu após última compra</option>
+            <option value="Nunca vendido (só compra)">Nunca vendido (só compra)</option>
+            <option value="Recomprou após última venda">Recomprou após última venda</option>
+          </select>
+          <input type="text" id="inp-busca-estoque" placeholder="Filtrar referência ou descrição..." style="min-width:220px" />
           <button class="btn btn-sm" id="btn-export-estoque">Exportar CSV</button>
         </div>
         <div class="table-wrap" id="estoque-parado-table"></div>

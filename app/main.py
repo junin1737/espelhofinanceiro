@@ -104,7 +104,7 @@ def _compute_dashboard(params: dict[str, Any]) -> dict[str, Any]:
         custo_medio_mes=receita["custo_medio_mes_dec"],
         data_referencia=dt_ref,
         meses_parado=int(params.get("meses_estoque_parado", 5)),
-        somente_com_venda_nfv_item=bool(params.get("somente_com_venda_nfv_item", True)),
+        somente_com_venda_nfv_item=bool(params.get("somente_com_venda_nfv_item", False)),
     )
 
     fluxo = calc_fluxo_caixa_cenarios(

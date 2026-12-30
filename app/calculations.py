@@ -637,30 +637,39 @@ def calc_ponto_equilibrio_caixa(
 
 
 # ---------------------------------------------------------------------------
-# 4.6 Estoque atual e estoque parado
+# 4.6 Estoque atual e estoque parado (V_ESTOQUE_2, QTD_ATUAL > 0, Compra x Venda)
 # ---------------------------------------------------------------------------
 def calc_estoque(
     itens_estoque: list[dict[str, Any]],
     custo_medio_mes: Decimal,
     data_referencia: date,
     meses_parado: int = 5,
-    somente_com_venda_nfv_item: bool = True,
+    somente_com_venda_nfv_item: bool = False,
 ) -> dict[str, Any]:
     total_custo = ZERO
     total_venda = ZERO
     total_pecas = ZERO
+    total_itens_validos = 0
 
     parado_custo = ZERO
     parado_venda = ZERO
     parado_pecas = ZERO
     itens_parados: list[dict[str, Any]] = []
 
+    resumo_cv: dict[str, dict[str, Any]] = {
+        "Vendeu após última compra": {"situacao": "Vendeu após última compra", "parado_itens": 0, "parado_custo": ZERO, "giro_ok_itens": 0, "giro_ok_custo": ZERO},
+        "Nunca vendido (só compra)": {"situacao": "Nunca vendido (só compra)", "parado_itens": 0, "parado_custo": ZERO, "giro_ok_itens": 0, "giro_ok_custo": ZERO},
+        "Recomprou após última venda": {"situacao": "Recomprou após última venda", "parado_itens": 0, "parado_custo": ZERO, "giro_ok_itens": 0, "giro_ok_custo": ZERO},
+    }
+
     cutoff_days = int(round(meses_parado * 30.44))
 
     for it in itens_estoque:
         qtd = D(it.get("qtd_atual", 0))
+        # Regra obrigatória: analisar somente produtos com QTD_ATUAL > 0
         if qtd <= ZERO:
             continue
+        total_itens_validos += 1
         prc_custo = D(it.get("prc_custo", 0))
         prc_venda = D(it.get("prc_venda", 0))
         custo_item = qtd * prc_custo
@@ -671,25 +680,50 @@ def calc_estoque(
         total_venda += venda_item
 
         ult_venda_nfv = it.get("ult_venda_nfv")
-        ult_compra = it.get("ult_compra")
+        ult_venda_est = it.get("ult_venda_est")
+        ult_compra_nfc = it.get("ult_compra_nfc")
+        ult_compra_est = it.get("ult_compra_est") or it.get("ult_compra")
         dt_cadast = it.get("dt_cadast")
 
-        if somente_com_venda_nfv_item:
-            # Regra solicitada: última venda deve constar na TB_NFV_ITEM_2
-            if ult_venda_nfv is None:
-                continue
-            ref_dt = ult_venda_nfv
-            origem_dt = "Última venda (TB_NFV_ITEM_2)"
-        else:
-            ref_dt = ult_venda_nfv or ult_compra or dt_cadast
-            origem_dt = "Última venda (TB_NFV_ITEM_2)" if ult_venda_nfv else ("Última compra" if ult_compra else "Cadastro")
+        ult_venda_datas = [d for d in (ult_venda_nfv, ult_venda_est) if d is not None]
+        ult_compra_datas = [d for d in (ult_compra_nfc, ult_compra_est, dt_cadast) if d is not None]
+        ult_venda = max(ult_venda_datas) if ult_venda_datas else None
+        ult_compra = max(ult_compra_datas) if ult_compra_datas else None
 
-        if ref_dt is None:
-            dias_parado = 9999
+        # Regra de comparação Compra × Venda
+        if ult_venda and ult_compra:
+            if ult_compra > ult_venda:
+                situacao = "Recomprou após última venda"
+                ref_dt = ult_compra
+                origem_dt = "Última compra (após venda)"
+            else:
+                situacao = "Vendeu após última compra"
+                ref_dt = ult_venda
+                origem_dt = "Última venda"
+        elif ult_venda:
+            situacao = "Vendeu após última compra"
+            ref_dt = ult_venda
+            origem_dt = "Última venda"
         else:
-            dias_parado = max((data_referencia - ref_dt).days, 0)
+            situacao = "Nunca vendido (só compra)"
+            ref_dt = ult_compra
+            origem_dt = "Última compra / cadastro"
 
-        if dias_parado > cutoff_days:
+        dias_parado = max((data_referencia - ref_dt).days, 0) if ref_dt else 9999
+        esta_parado = dias_parado > cutoff_days
+
+        grp = resumo_cv[situacao]
+        if esta_parado:
+            grp["parado_itens"] += 1
+            grp["parado_custo"] += custo_item
+        else:
+            grp["giro_ok_itens"] += 1
+            grp["giro_ok_custo"] += custo_item
+
+        if somente_com_venda_nfv_item and ult_venda_nfv is None:
+            continue
+
+        if esta_parado:
             parado_custo += custo_item
             parado_venda += venda_item
             parado_pecas += qtd
@@ -702,7 +736,12 @@ def calc_estoque(
                 "preco_venda": f2(prc_venda),
                 "custo_total": f2(custo_item),
                 "venda_total": f2(venda_item),
+                "ultima_compra": ult_compra.isoformat() if ult_compra else None,
+                "ultima_venda": ult_venda.isoformat() if ult_venda else None,
                 "ultima_movimentacao": ref_dt.isoformat() if ref_dt else None,
+                "qtd_comprada": float(D(it.get("qtd_comprada", 0))),
+                "qtd_vendida": float(D(it.get("qtd_vendida", 0))),
+                "situacao_compra_venda": situacao,
                 "origem_data": origem_dt,
                 "dias_parado": dias_parado,
             })
@@ -711,8 +750,20 @@ def calc_estoque(
     markup_embutido = safe_div(total_venda, total_custo) - ONE if total_custo > ZERO else ZERO
     cobertura_meses = safe_div(total_custo, custo_medio_mes) if custo_medio_mes > ZERO else ZERO
 
+    resumo_compra_venda_out = [
+        {
+            "situacao": g["situacao"],
+            "parado_itens": g["parado_itens"],
+            "parado_custo": f2(g["parado_custo"]),
+            "parado_pct": f2(safe_div(g["parado_custo"], total_custo) * HUNDRED),
+            "giro_ok_itens": g["giro_ok_itens"],
+            "giro_ok_custo": f2(g["giro_ok_custo"]),
+        }
+        for g in resumo_cv.values()
+    ]
+
     return {
-        "total_itens": len(itens_estoque),
+        "total_itens": total_itens_validos,
         "total_pecas": float(total_pecas),
         "estoque_custo": f2(total_custo),
         "estoque_custo_dec": total_custo,
@@ -730,6 +781,7 @@ def calc_estoque(
         "parado_venda": f2(parado_venda),
         "parado_pct_custo": f2(safe_div(parado_custo, total_custo) * HUNDRED),
         "parado_pct_pecas": f2(safe_div(parado_pecas, total_pecas) * HUNDRED),
+        "resumo_compra_venda": resumo_compra_venda_out,
         "itens_parados": itens_parados,
     }
 

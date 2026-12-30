@@ -35,7 +35,7 @@ CONFIG_DIR = BASE_DIR / "config"
 DATA_DIR = BASE_DIR / "data"
 PARAMS_FILE = CONFIG_DIR / "parametros.json"
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 GITHUB_REPO = "junin1737/espelhofinanceiro"
 
 DEFAULT_DB_ORIGINAL = r"C:\Work\MT\Cliente\Clipp\Base\CLIPP.FDB"
@@ -105,7 +105,7 @@ def default_parameters() -> dict[str, Any]:
         "meta_mensal_vendas": 30000.0,
         "aumento_esperado_vendas_pct": 10.0,
         "meses_estoque_parado": 5,
-        "somente_com_venda_nfv_item": True,
+        "somente_com_venda_nfv_item": False,
         "promocao_pct_mes": 3.0,
         "promocao_desconto_pct": 30.0,
         "liquidacao_estoque_pct_mes": 2.0,
