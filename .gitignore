@@ -1,0 +1,23 @@
+# Dados sensíveis e cópia do banco (LGPD - NUNCA subir ao Git!)
+data/
+*.FDB
+*.fdb
+config/parametros.json
+
+# Ambiente virtual e caches Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Builds e instaladores gerados
+build/
+dist/
+installer/Output/
+
+# Arquivos temporários
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

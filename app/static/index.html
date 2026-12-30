@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Espelho Financeiro — Análise Local</title>
+  <link rel="icon" type="image/png" href="/static/icon.png" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/static/icon.png" alt="Espelho Financeiro" width="28" height="28" style="border-radius:6px" />
+      <h1>Espelho Financeiro</h1>
+      <span class="badge-ro" id="badge-modo">SOMENTE LEITURA · LOCALHOST</span>
+    </div>
+    <div class="topbar-controls">
+      <label>Início: <input type="date" id="inp-inicio" /></label>
+      <label>Fim: <input type="date" id="inp-fim" /></label>
+      <label>Referência: <input type="date" id="inp-ref" /></label>
+      <button class="btn btn-primary btn-sm" id="btn-aplicar-datas">Atualizar</button>
+      <button class="btn btn-sm" id="btn-verificar-versao" title="Verificar se há nova versão no GitHub">Verificar versão</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="nav-tabs">
+    <button class="tab-btn active" data-tab="resumo">1. Resumo</button>
+    <button class="tab-btn" data-tab="recebimentos">2. Recebimentos e Inadimplência</button>
+    <button class="tab-btn" data-tab="compras">3. Compras e Fornecedores</button>
+    <button class="tab-btn" data-tab="estoque">4. Estoque</button>
+    <button class="tab-btn" data-tab="fluxo">5. Fluxo de Caixa (A/B/C)</button>
+    <button class="tab-btn" data-tab="clientes">6. Reativação de Clientes</button>
+    <button class="tab-btn" data-tab="conferencia">7. Conferência</button>
+  </nav>
+
+  <main>
+    <!-- 1. RESUMO -->
+    <section class="tab-panel active" id="tab-resumo">
+      <div class="section-header">
+        <h2>Resumo Executivo e Ponto de Equilíbrio</h2>
+        <button class="btn btn-info btn-sm" data-help="resumo">Como foi calculado</button>
+      </div>
+      <div class="cards-grid" id="resumo-cards"></div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Ponto de Equilíbrio Econômico (Real vs. Markup Informado)</h3>
+          <div class="table-wrap" id="pe-econ-table"></div>
+        </div>
+        <div class="panel">
+          <h3>Gráfico do Ponto de Equilíbrio (Versão Real)</h3>
+          <div class="chart-box" id="chart-pe"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>
+          <span>Despesas Mensais Editáveis ("Células Azuis")</span>
+          <span>
+            <label style="font-size:12px;font-weight:600;margin-right:10px">Markup informado (%):
+              <input type="number" step="0.1" id="inp-markup-inf" class="input-blue" style="width:80px;display:inline-block" />
+            </label>
+            <button class="btn btn-sm" id="btn-add-despesa">+ Adicionar despesa</button>
+            <button class="btn btn-primary btn-sm" id="btn-salvar-despesas">Salvar e Recalcular</button>
+          </span>
+        </h3>
+        <div class="table-wrap" id="despesas-editor"></div>
+      </div>
+
+      <div class="panel">
+        <h3>
+          <span>Despesas Reais no Banco (TB_MOVDIARIO_CAIXA · TB_BANCO_CTA_MOVTO · V_CONTAS_PAGAR)</span>
+          <button class="btn btn-info btn-sm" data-help="despesas">Como foi calculado</button>
+        </h3>
+        <div class="table-wrap" id="despesas-banco-table"></div>
+      </div>
+    </section>
+
+    <!-- 2. RECEBIMENTOS -->
+    <section class="tab-panel" id="tab-recebimentos">
+      <div class="section-header">
+        <h2>Recebimentos e Inadimplência (V_CONTAS_RECEBER_2)</h2>
+        <button class="btn btn-info btn-sm" data-help="recebimentos">Como foi calculado</button>
+      </div>
+      <div class="cards-grid" id="receb-cards"></div>
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Faixas de Atraso</h3>
+          <div class="table-wrap" id="faixas-table"></div>
+        </div>
+        <div class="panel">
+          <h3>Distribuição do Atraso por Faixa</h3>
+          <div class="chart-box" id="chart-faixas"></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Top 10 Clientes por Valor em Atraso</h3>
+          <div class="table-wrap" id="top10-valor-table"></div>
+        </div>
+        <div class="panel">
+          <h3>Top 10 Clientes por Maior Tempo em Atraso</h3>
+          <div class="table-wrap" id="top10-tempo-table"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. COMPRAS -->
+    <section class="tab-panel" id="tab-compras">
+      <div class="section-header">
+        <h2>Compras e Prazos de Fornecedores</h2>
+        <button class="btn btn-info btn-sm" data-help="compras">Como foi calculado</button>
+      </div>
+      <div class="cards-grid" id="compras-cards"></div>
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Compras por Número de Parcelas</h3>
+          <div class="table-wrap" id="compras-parcelas-table"></div>
+        </div>
+        <div class="panel">
+          <h3>Distribuição do Pagamento por Mês (Soma = 100%)</h3>
+          <div class="chart-box" id="chart-dist-compras"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Condições Negociadas (dias da emissão)</h3>
+        <div class="table-wrap" id="compras-condicoes-table"></div>
+      </div>
+    </section>
+
+    <!-- 4. ESTOQUE -->
+    <section class="tab-panel" id="tab-estoque">
+      <div class="section-header">
+        <h2>Estoque Atual e Peças Paradas</h2>
+        <button class="btn btn-info btn-sm" data-help="estoque">Como foi calculado</button>
+      </div>
+      <div class="cards-grid" id="estoque-cards"></div>
+      <div class="panel">
+        <div class="toolbar">
+          <label>Parado há mais de <input type="number" id="inp-meses-parado" min="1" max="60" style="width:65px" /> meses</label>
+          <label style="display:flex;align-items:center;gap:5px">
+            <input type="checkbox" id="chk-somente-nfv" /> Somente itens com venda em TB_NFV_ITEM_2
+          </label>
+          <button class="btn btn-primary btn-sm" id="btn-aplicar-estoque">Aplicar critério</button>
+          <input type="text" id="inp-busca-estoque" placeholder="Filtrar referência ou descrição..." style="min-width:240px" />
+          <button class="btn btn-sm" id="btn-export-estoque">Exportar CSV</button>
+        </div>
+        <div class="table-wrap" id="estoque-parado-table"></div>
+      </div>
+    </section>
+
+    <!-- 5. FLUXO DE CAIXA -->
+    <section class="tab-panel" id="tab-fluxo">
+      <div class="section-header">
+        <h2>Fluxo de Caixa Projetado (3 Cenários)</h2>
+        <button class="btn btn-info btn-sm" data-help="fluxo">Como foi calculado</button>
+      </div>
+
+      <div class="blue-box">
+        <h3>Parâmetros da Projeção ("Células Azuis" — recalculam na hora e salvam em JSON local)</h3>
+        <div class="blue-grid">
+          <div class="field"><label>Saldo inicial de caixa (R$)</label><input type="number" step="0.01" id="p-saldo" /></div>
+          <div class="field"><label>1º mês da projeção (AAAA-MM)</label><input type="month" id="p-primeiro-mes" /></div>
+          <div class="field"><label>Meses de projeção</label><input type="number" min="1" max="36" id="p-meses" /></div>
+          <div class="field"><label>Variação mensal receb. (%)</label><input type="number" step="0.1" id="p-var-receb" /></div>
+          <div class="field"><label>Cobrança extra atrasados/mês (R$)</label><input type="number" step="10" id="p-cobr-extra" /></div>
+          <div class="field"><label>Liquidação estoque B (%/mês)</label><input type="number" step="0.1" id="p-liq-pct" /></div>
+          <div class="field"><label>Desconto liquidação B (%)</label><input type="number" step="1" id="p-liq-desc" /></div>
+          <div class="field"><label>Promoção paradas C (%/mês)</label><input type="number" step="0.1" id="p-promo-pct" /></div>
+          <div class="field"><label>Desconto promoção C (%)</label><input type="number" step="1" id="p-promo-desc" /></div>
+          <div class="field"><label>Comissão vendedora (%)</label><input type="number" step="0.1" id="p-com-pct" /></div>
+          <div class="field"><label>Encargos comissão (%)</label><input type="number" step="1" id="p-com-enc" /></div>
+          <div class="field"><label>Meta mensal de vendas (R$)</label><input type="number" step="100" id="p-meta" /></div>
+          <div class="field"><label>Aumento esperado vendas C (%)</label><input type="number" step="0.5" id="p-aumento" /></div>
+        </div>
+        <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <span id="info-comissao-min" style="font-size:13px;font-weight:600;color:#1e3a8a"></span>
+          <button class="btn btn-primary btn-sm" id="btn-recalcular-fluxo">Recalcular e Salvar</button>
+        </div>
+      </div>
+
+      <div class="scenario-bar" id="scenario-bar">
+        <button class="scenario-btn active" data-cen="A">Cenário A: Atual (sem estoque)</button>
+        <button class="scenario-btn" data-cen="B">Cenário B: Com estoque</button>
+        <button class="scenario-btn" data-cen="C">Cenário C: Comissão + Promoção</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <h3 id="titulo-chart-fluxo">Entradas, Saídas e Saldo</h3>
+          <div class="chart-box" id="chart-fluxo-cen"></div>
+        </div>
+        <div class="panel">
+          <h3>Comparativo de Saldo Final (Cenários A × B × C)</h3>
+          <div class="chart-box" id="chart-fluxo-comp"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 id="titulo-tabela-fluxo">Projeção Mensal</h3>
+        <div class="table-wrap" id="fluxo-table"></div>
+      </div>
+    </section>
+
+    <!-- 6. REATIVAÇÃO DE CLIENTES -->
+    <section class="tab-panel" id="tab-clientes">
+      <div class="section-header">
+        <h2>Reativação de Clientes (V_CLIENTES)</h2>
+        <button class="btn btn-info btn-sm" data-help="clientes">Como foi calculado</button>
+      </div>
+      <div class="cards-grid" id="clientes-cards"></div>
+      <div class="scenario-bar" id="clientes-subtabs">
+        <button class="scenario-btn active" data-sub="bons">Bons pagadores sem comprar há &gt; 3 meses</button>
+        <button class="scenario-btn" data-sub="unica">Clientes de compra única</button>
+      </div>
+      <div class="panel">
+        <div class="toolbar">
+          <label>Inativos há mais de <input type="number" id="inp-meses-cli" min="1" max="36" value="3" style="width:65px" /> meses</label>
+          <button class="btn btn-primary btn-sm" id="btn-recarregar-clientes">Atualizar lista</button>
+          <input type="text" id="inp-busca-clientes" placeholder="Buscar cliente, endereço ou celular..." style="min-width:260px" />
+          <button class="btn btn-sm" id="btn-export-clientes">Exportar CSV</button>
+        </div>
+        <div class="table-wrap" id="clientes-table"></div>
+      </div>
+    </section>
+
+    <!-- 7. CONFERÊNCIA -->
+    <section class="tab-panel" id="tab-conferencia">
+      <div class="section-header">
+        <h2>Conferência — Página vs. Planilha de Referência</h2>
+        <button class="btn btn-info btn-sm" data-help="conferencia">Como foi calculado</button>
+      </div>
+      <div class="panel">
+        <p class="text-muted" style="margin-top:0">Comparação transparente entre os dados reais do banco Firebird e os valores de referência da planilha (Seção 6). Divergências são exibidas explicitamente.</p>
+        <div class="table-wrap" id="conferencia-table"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Como foi calculado -->
+  <div class="modal-backdrop" id="modal-help">
+    <div class="modal">
+      <div class="section-header" style="margin-bottom:10px">
+        <h2 id="modal-title" style="font-size:17px">Como foi calculado</h2>
+        <button class="btn btn-sm" id="btn-close-modal">Fechar</button>
+      </div>
+      <p><strong>Fórmula / Regra:</strong> <span id="modal-formula"></span></p>
+      <p><strong>Tabelas / Views usadas:</strong> <code id="modal-tabelas"></code></p>
+      <p><strong>Consulta SQL (Somente Leitura):</strong></p>
+      <pre id="modal-sql"></pre>
+    </div>
+  </div>
+
+  <div class="status-toast" id="toast"></div>
+
+  <script src="/static/charts.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
